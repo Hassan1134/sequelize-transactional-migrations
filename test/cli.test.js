@@ -49,3 +49,65 @@ test("standalone CLI previews, generates, and reuses a snapshot with consumer pa
     fs.rmSync(fixture, { recursive: true, force: true });
   }
 });
+
+test("CLI generates executable expression indexes and restores them from its saved snapshot", async () => {
+  const Sequelize = require("sequelize");
+  const sequelize = new Sequelize("postgres://test:test@localhost/test", { logging: false });
+  const qi = sequelize.getQueryInterface();
+  const generator = qi.queryGenerator || qi.QueryGenerator;
+  const fixture = fs.mkdtempSync(path.join(root, ".fixture-"));
+  const models = path.join(fixture, "models");
+  const migrations = path.join(fixture, "migrations");
+  const sql = `lower("email" || E'O''Brien\\\\path')`;
+  const writeModel = (fn) => fs.writeFileSync(path.join(models, "index.js"), `
+    const Sequelize = require("sequelize");
+    const sequelize = new Sequelize("postgres://test:test@localhost/test", { logging: false });
+    const Item = sequelize.define("item", { email: Sequelize.STRING, tenant_id: Sequelize.INTEGER }, {
+      timestamps: false,
+      indexes: [{ name: "items_expression_unique", unique: true, using: "btree", fields: [
+        "tenant_id", Sequelize.literal(${JSON.stringify(sql)}),
+        Sequelize.fn(${JSON.stringify(fn)}, Sequelize.fn("trim", Sequelize.col("email")))
+      ] }]
+    });
+    module.exports = { sequelize, Sequelize, Item };
+  `);
+  try {
+    fs.mkdirSync(models);
+    fs.writeFileSync(path.join(fixture, "package.json"), "{}");
+    const args = ["--cwd", fixture, "--name", "expressions"];
+    writeModel("lower");
+    assert.match(run("make.js", args, os.tmpdir()), /Created transactional migration/);
+    assert.match(run("make.js", args, os.tmpdir()), /No changes found/);
+    writeModel("upper");
+    assert.match(run("make.js", args, os.tmpdir()), /Created transactional migration/);
+    const generatedSql = [];
+    const transaction = {};
+    const db = {
+      sequelize: { transaction: (callback) => callback(transaction) },
+      async createTable(table, attributes, options) { assert.equal(options.transaction, transaction); },
+      async addIndex(table, fields, options) {
+        assert.equal(options.transaction, transaction);
+        generatedSql.push(generator.addIndexQuery(table, fields, { ...options }));
+      },
+      async removeIndex(table, name, options) {
+        assert.equal(name, "items_expression_unique");
+        assert.equal(options.transaction, transaction);
+      },
+    };
+    await require(path.join(migrations, "1-expressions.js")).up(db);
+    const change = require(path.join(migrations, "2-expressions.js"));
+    await change.up(db);
+    await change.down(db);
+    assert.equal(generatedSql.length, 3);
+    for (const statement of generatedSql) {
+      assert.match(statement, /^CREATE UNIQUE INDEX "items_expression_unique" ON "items" USING btree/);
+      assert.ok(statement.includes(sql));
+    }
+    assert.match(generatedSql[0], /lower\(trim\("email"\)\)/);
+    assert.match(generatedSql[1], /upper\(trim\("email"\)\)/);
+    assert.match(generatedSql[2], /lower\(trim\("email"\)\)/);
+  } finally {
+    await sequelize.close();
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});

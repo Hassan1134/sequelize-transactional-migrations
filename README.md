@@ -66,6 +66,9 @@ is not supported. CLI and Sequelize resolve from the consuming application.
 
 - Uses existing `_current.json` snapshots and numeric migration filenames.
 - Each generated `up` and `down` runs sequentially in a managed transaction.
+- Index fields and options preserve nested `Sequelize.literal()`, `Sequelize.fn()`,
+  and `Sequelize.col()` expressions, including those restored from JSON snapshots.
+  Index changes preserve uniqueness and other supported options in both directions.
 - Changes to existing types use explicit PostgreSQL casts. Nullable changes and
   enum additions/removals/reordering are emitted in both directions.
 - Enum replacement requires valid existing data. Removed labels still present in

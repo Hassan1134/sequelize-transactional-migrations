@@ -44,3 +44,11 @@ Version 0.1.2 fixes false unsupported-array warnings for unchanged index fields.
 Unreleased work adds recoverable snapshot writes, preserves more index options
 and PostgreSQL ARRAY element types, and resolves the installed CLI executable
 from its package metadata.
+
+Expression-index checks on Windows, 2026-11-27, with Node 22.17.0: all 18 focused
+generator tests passed with Sequelize 5.22.5 and 6.3.0 in isolated test directories.
+The full suite passed with Sequelize 6.37.8 (30 passed, one database test skipped).
+These checks compiled generated migrations and used each version's PostgreSQL
+query generator to verify UNIQUE index SQL, nested expressions, escaping, snapshot
+round-trips, field/index options, and transactional up/down index changes. No live
+database was used for these expression-index checks.
