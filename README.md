@@ -101,6 +101,12 @@ The CI workflow tests older and current ORM versions across Node releases with
 PostgreSQL 16. Unit tests simulate transactions; the integration test applies
 and undoes migrations against PostgreSQL when `TEST_DATABASE_URL` is set.
 
+Node.js **26.14.0 LTS**, Sequelize **6.37.8**, and sequelize-cli **6.6.5** are
+within the supported ranges. The full suite passed on Windows with that exact
+combination and pg 8.23.0 (35 passed, one live database test skipped). CI also
+includes this pinned combination with PostgreSQL 16. See `COMPATIBILITY.md` for
+the verification details and database testing limits.
+
 ## Development and packing
 
 ```sh

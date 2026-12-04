@@ -1,5 +1,26 @@
 # Compatibility evidence
 
+## Latest stable version check
+
+Verified on Windows on 2026-12-04:
+
+| Node.js | Sequelize | sequelize-cli | pg | Result |
+| --- | --- | --- | --- | --- |
+| 26.14.0 | 6.37.8 | 6.6.5 | 8.23.0 | 35 passed, 1 database test skipped |
+
+The full suite ran using the official Node.js 26.14.0 Windows executable after
+checking its SHA256 against the release's `SHASUMS256.txt`. CLI subprocesses used
+the same Node executable. The existing Node engine and peer dependency ranges
+already include these versions; no runtime changes or higher minimums were needed.
+
+`TEST_DATABASE_URL` was not configured, so this check does not establish live
+PostgreSQL compatibility for this exact combination. The compatibility workflow
+now includes a pinned Node 26.14.0 / Sequelize 6.37.8 / CLI 6.6.5 / pg 8.23.0 job
+with PostgreSQL 16 alongside the existing version matrix. Its result must pass
+before claiming live database verification for that combination.
+
+## Earlier verification
+
 Historical local checks on Windows, 2026-09-15. Each combination below passed
 the 13 tests available at that time. These results do not cover the new live
 PostgreSQL integration test.

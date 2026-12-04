@@ -24,6 +24,11 @@ jobs:
       matrix:
         node: [18, 20, 22, 24, 26]
         orm: ['5.22.5', '6.3.0', 'latest']
+        include:
+          - node: '26.14.0'
+            orm: '6.37.8'
+            cli: '6.6.5'
+            pg: '8.23.0'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,6 +39,12 @@ jobs:
         run: |
           cli=6
           if [ '${{ matrix.orm }}' = '5.22.5' ]; then cli=5.5.1; fi
-          npm install --no-save sequelize@${{ matrix.orm }} sequelize-cli@$cli pg@8
+          if [ -n '${{ matrix.cli }}' ]; then cli='${{ matrix.cli }}'; fi
+          npm install --no-save sequelize@${{ matrix.orm }} sequelize-cli@$cli pg@${{ matrix.pg || '8' }}
+      - name: Report installed versions
+        run: |
+          node --version
+          npm ls --depth=0
+          npx --no-install sequelize-cli --version
       - run: npm test
       - run: npm pack --dry-run
