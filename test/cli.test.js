@@ -21,6 +21,46 @@ test("both CLI help commands work outside a Sequelize application", () => {
   }
 });
 
+test("CLI handles null defaults and reports field errors without advancing the snapshot", () => {
+  const fixture = fs.mkdtempSync(path.join(root, ".fixture-"));
+  const models = path.join(fixture, "models");
+  const migrations = path.join(fixture, "migrations");
+  const source = `
+    const Sequelize = require("sequelize");
+    const sequelize = new Sequelize("postgres://test:test@localhost/test", { logging: false });
+    const Staff = sequelize.define("staff", {
+      nickname: { type: Sequelize.STRING, field: "display_name", defaultValue: null }
+    });
+    module.exports = { sequelize, Sequelize, Staff };
+  `;
+  try {
+    fs.mkdirSync(models);
+    fs.writeFileSync(path.join(fixture, "package.json"), "{}");
+    const modelFile = path.join(models, "index.js");
+    fs.writeFileSync(modelFile, source);
+    const args = ["--cwd", fixture, "--name", "staff_defaults"];
+    assert.match(run("make.js", [...args, "--preview"], os.tmpdir()), /"defaultValue":null/);
+    assert.match(run("make.js", args, os.tmpdir()), /Created transactional migration/);
+    assert.match(run("make.js", args, os.tmpdir()), /No changes found/);
+    const snapshotPath = path.join(migrations, "_current.json");
+    const snapshot = fs.readFileSync(snapshotPath, "utf8");
+    const files = fs.readdirSync(migrations);
+    fs.writeFileSync(modelFile, source + '\nStaff.rawAttributes.nickname.type = null;');
+    for (const options of [args, [...args, "--preview"]]) {
+      const result = spawnSync(process.execPath, [path.join(root, "bin", "make.js"), ...options], {
+        cwd: os.tmpdir(), encoding: "utf8", timeout: 30000,
+      });
+      assert.equal(result.status, 1, result.stderr || String(result.error));
+      assert.match(result.stderr, /model "Staff", table "staffs", attribute "nickname", field "display_name", property "type"/);
+      assert.match(result.stderr, /Column type is null; set a Sequelize data type/);
+      assert.equal(fs.readFileSync(snapshotPath, "utf8"), snapshot);
+      assert.deepEqual(fs.readdirSync(migrations), files);
+    }
+  } finally {
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});
+
 test("standalone CLI previews, generates, and reuses a snapshot with consumer paths", () => {
   const fixture = fs.mkdtempSync(path.join(root, ".fixture-"));
   try {

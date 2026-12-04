@@ -71,6 +71,9 @@ is not supported. CLI and Sequelize resolve from the consuming application.
   Index changes preserve uniqueness and other supported options in both directions.
 - Changes to existing types use explicit PostgreSQL casts. Nullable changes and
   enum additions/removals/reordering are emitted in both directions.
+- Column generation errors include the table, attribute, database field, and
+  property being processed, plus the original error. Model processing errors
+  also include the model name. Explicit `defaultValue: null` is supported.
 - Enum replacement requires valid existing data. Removed labels still present in
   rows, invalid casts, or NULL rows when setting NOT NULL cause rollback.
 - Renaming an enum label is not a data migration. Edit the generated SQL when
